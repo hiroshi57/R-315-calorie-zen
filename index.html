@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>カロリー・PFC 計算 — 目標から1日の摂取カロリーとPFCを算出</title>
+<style>
+  :root{--bg:#0f1117;--card:#1a1d27;--card2:#232734;--ink:#e8eaf0;--sub:#9aa3b8;--accent:#5b8cff;--accent2:#3ad29f;--line:#2c3142;--warn:#ffb454;--p:#ff6b6b;--f:#ffb454;--c:#5b8cff}
+  @media (prefers-color-scheme:light){:root{--bg:#f5f6fa;--card:#fff;--card2:#eef1f7;--ink:#1a1d27;--sub:#5a6378;--line:#e2e6ef}}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font-family:"Hiragino Sans","Noto Sans JP",system-ui,sans-serif;line-height:1.6}
+  header{max-width:760px;margin:0 auto;padding:28px 20px 6px}
+  h1{font-size:1.5rem;margin:0 0 4px}.lead{color:var(--sub);font-size:.92rem;margin:0}
+  main{max-width:760px;margin:0 auto;padding:12px 20px 60px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px;margin:16px 0}
+  label{display:block;font-size:.85rem;color:var(--sub);margin:10px 0 4px}
+  input,select{width:100%;padding:10px 12px;background:var(--card2);border:1px solid var(--line);border-radius:8px;color:var(--ink);font-size:1rem}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  button.act{cursor:pointer;border:none;border-radius:9px;padding:11px 20px;font-weight:600;background:var(--accent);color:#fff;margin-top:14px;width:100%}
+  .btn-ghost{background:var(--card2);color:var(--ink);border:1px solid var(--line);cursor:pointer;border-radius:8px;padding:8px 12px;font-weight:600;width:auto}
+  .big{text-align:center;padding:10px 0}
+  .big .n{font-size:2rem;font-weight:800;color:var(--accent2);font-variant-numeric:tabular-nums}
+  .big .u{color:var(--sub);font-size:.85rem}
+  .pfc{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:12px}
+  .pfc .box{background:var(--card2);border-radius:10px;padding:12px;text-align:center}
+  .pfc .lab{font-size:.78rem;color:var(--sub)}
+  .pfc .g{font-size:1.3rem;font-weight:700;font-variant-numeric:tabular-nums}
+  .pfc .p .g{color:var(--p)}.pfc .f .g{color:var(--f)}.pfc .c .g{color:var(--c)}
+  .bar{height:10px;border-radius:6px;overflow:hidden;display:flex;margin-top:12px}
+  .foot{color:var(--sub);font-size:.8rem;text-align:center;margin-top:20px}
+  .disc{color:var(--sub);font-size:.8rem;margin-top:14px;border-top:1px solid var(--line);padding-top:10px}
+  .sub{color:var(--sub);font-size:.85rem;margin-top:4px}
+</style>
+</head>
+<body>
+<header>
+  <h1>🍽️ カロリー・PFC 計算</h1>
+  <p class="lead">身長・体重・活動量・目標から、1日の目安カロリーとPFC（たんぱく質・脂質・炭水化物）を計算します。入力は端末内のみ・外部送信なし。</p>
+</header>
+<main>
+  <div class="card">
+    <div class="grid">
+      <div><label>性別</label><select id="sex"><option value="m">男性</option><option value="f">女性</option></select></div>
+      <div><label>年齢</label><input type="number" id="age" inputmode="numeric" placeholder="例: 30"></div>
+      <div><label>身長（cm）</label><input type="number" id="height" inputmode="decimal" placeholder="例: 170"></div>
+      <div><label>体重（kg）</label><input type="number" id="weight" inputmode="decimal" placeholder="例: 65"></div>
+      <div><label>活動量</label><select id="act">
+        <option value="1.2">ほぼ運動なし（デスクワーク中心）</option>
+        <option value="1.375">軽い運動（週1-3日）</option>
+        <option value="1.55" selected>中程度（週3-5日）</option>
+        <option value="1.725">活発（週6-7日）</option>
+        <option value="1.9">非常に活発（肉体労働・毎日強運動）</option>
+      </select></div>
+      <div><label>目標</label><select id="goal">
+        <option value="cut">減量（-20%）</option>
+        <option value="keep" selected>維持</option>
+        <option value="bulk">増量（+15%）</option>
+      </select></div>
+    </div>
+    <button class="act" id="calc">計算する</button>
+  </div>
+
+  <div class="card" id="res" style="display:none">
+    <div class="big"><div class="n" id="kcal"></div><div class="u">kcal / 日（目標）</div></div>
+    <div class="sub" id="meta" style="text-align:center"></div>
+    <div class="pfc">
+      <div class="box p"><div class="lab">たんぱく質 P</div><div class="g" id="pg"></div><div class="lab" id="pk"></div></div>
+      <div class="box f"><div class="lab">脂質 F</div><div class="g" id="fg"></div><div class="lab" id="fk"></div></div>
+      <div class="box c"><div class="lab">炭水化物 C</div><div class="g" id="cg"></div><div class="lab" id="ck"></div></div>
+    </div>
+    <div class="bar" id="bar"></div>
+    <div style="margin-top:12px"><button class="btn-ghost" id="copy">結果をコピー</button></div>
+    <div class="disc">※ 基礎代謝はMifflin-St Jeor式、PFCは一般的な配分（P=体重×2g・F=総カロリーの25%・残りをC）での目安です。適切な栄養は個人差・健康状態で異なります。持病・妊娠中・治療中の方は医師・管理栄養士にご相談ください。本ツールは医療・栄養指導を行いません。</div>
+  </div>
+  <p class="foot">完全オフライン。入力内容は外部に送信されません。</p>
+</main>
+<script>
+(function(){
+  "use strict";
+  var $=function(id){return document.getElementById(id);};
+  var round=function(n){return Math.round(n);};
+
+  // Mifflin-St Jeor: BMR
+  //   男性: 10*kg + 6.25*cm - 5*age + 5
+  //   女性: 10*kg + 6.25*cm - 5*age - 161
+  function bmr(sex, kg, cm, age){
+    var base = 10*kg + 6.25*cm - 5*age;
+    return sex === "m" ? base + 5 : base - 161;
+  }
+  var GOAL_FACTOR = { cut:0.8, keep:1.0, bulk:1.15 };
+
+  function compute(sex, age, cm, kg, actFactor, goal){
+    var b = bmr(sex, kg, cm, age);
+    var tdee = b * actFactor;
+    var target = tdee * GOAL_FACTOR[goal];
+    // PFC: P=体重×2g, F=総カロリーの25%, C=残り
+    var pG = kg * 2;
+    var pKcal = pG * 4;
+    var fKcal = target * 0.25;
+    var fG = fKcal / 9;
+    var cKcal = target - pKcal - fKcal;
+    var cG = cKcal / 4;
+    return {bmr:b, tdee:tdee, target:target,
+      pG:pG, pKcal:pKcal, fG:fG, fKcal:fKcal, cG:Math.max(0,cG), cKcal:Math.max(0,cKcal)};
+  }
+
+  $("calc").addEventListener("click",function(){
+    var sex=$("sex").value;
+    var age=parseFloat($("age").value);
+    var cm=parseFloat($("height").value);
+    var kg=parseFloat($("weight").value);
+    var act=parseFloat($("act").value);
+    var goal=$("goal").value;
+    if(!age||!cm||!kg||age<=0||cm<=0||kg<=0){ return; }
+
+    var r=compute(sex,age,cm,kg,act,goal);
+    $("kcal").textContent=round(r.target).toLocaleString("ja-JP");
+    $("meta").textContent="基礎代謝 "+round(r.bmr)+" kcal / 消費目安(TDEE) "+round(r.tdee)+" kcal";
+    $("pg").textContent=round(r.pG)+"g"; $("pk").textContent=round(r.pKcal)+" kcal";
+    $("fg").textContent=round(r.fG)+"g"; $("fk").textContent=round(r.fKcal)+" kcal";
+    $("cg").textContent=round(r.cG)+"g"; $("ck").textContent=round(r.cKcal)+" kcal";
+    var tot=r.pKcal+r.fKcal+r.cKcal;
+    var pp=tot>0?r.pKcal/tot*100:0, fp=tot>0?r.fKcal/tot*100:0, cp=tot>0?r.cKcal/tot*100:0;
+    $("bar").innerHTML='<div style="width:'+pp+'%;background:var(--p)"></div><div style="width:'+fp+'%;background:var(--f)"></div><div style="width:'+cp+'%;background:var(--c)"></div>';
+    $("res").style.display="block"; $("res").__r=r;
+    $("res").scrollIntoView({behavior:"smooth",block:"nearest"});
+  });
+
+  $("copy").addEventListener("click",function(){
+    var r=$("res").__r; if(!r)return;
+    var text="【1日の目安カロリー・PFC】\n"
+      +"目標カロリー: "+round(r.target)+" kcal\n"
+      +"基礎代謝: "+round(r.bmr)+" / 消費目安: "+round(r.tdee)+" kcal\n"
+      +"P(たんぱく質): "+round(r.pG)+"g\n"
+      +"F(脂質): "+round(r.fG)+"g\n"
+      +"C(炭水化物): "+round(r.cG)+"g\n"
+      +"※目安。持病等がある方は医師・管理栄養士へ。";
+    if(navigator.clipboard){navigator.clipboard.writeText(text).then(function(){$("copy").textContent="コピーしました";setTimeout(function(){$("copy").textContent="結果をコピー";},1500);});}
+  });
+})();
+</script>
+</body>
+</html>
